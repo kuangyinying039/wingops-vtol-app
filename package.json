@@ -1,0 +1,48 @@
+{
+  "name": "wingops-vtol-simulator",
+  "version": "1.0.0",
+  "description": "双模态垂直起降无人机集群仿真控制 APP",
+  "main": "electron-main.cjs",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis portable"
+  },
+  "devDependencies": {
+    "electron": "^38.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "cn.wingops.vtol.simulator",
+    "productName": "WingOps VTOL 仿真控制台",
+    "asar": true,
+    "electronDownload": {
+      "cache": "D:/feikong/catkin_ws/catkin_ws/app/.electron-cache",
+      "mirror": "https://npmmirror.com/mirrors/electron/"
+    },
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "**/*",
+      "!dist/**/*",
+      "!*.md"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "artifactName": "WingOps-VTOL-Setup-${version}-${arch}.${ext}",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "portable": {
+      "artifactName": "WingOps-VTOL-Portable-${version}-${arch}.${ext}"
+    }
+  }
+}

@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#07111f">
+  <title>翼阵 · 无人机编队控制台</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="tracks.css">
+  <link rel="stylesheet" href="commands.css">
+  <link rel="stylesheet" href="readability.css">
+  <link rel="stylesheet" href="model-fallback.css">
+  <link rel="stylesheet" href="enhancements.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+  <section class="login-screen" id="loginScreen">
+    <div class="login-visual">
+      <div class="login-brand"><div class="brand-mark"><span></span><span></span><span></span></div><div><strong>翼阵</strong><small>WING OPS · FORMATION CONTROL</small></div></div>
+      <div class="radar"><i></i><i></i><i></i><span>✦</span><b>✦</b><em>✦</em></div>
+      <div class="login-copy"><span>固定翼集群智能控制平台</span><h1>让每一次编队飞行<br>清晰、可控、可追溯</h1><p>基于 ROS · MAVROS · PX4 的仿真与实飞控制工作台</p></div>
+    </div>
+    <form class="login-card" id="loginForm">
+      <div class="mobile-login-brand"><b>翼阵</b><small>WING OPS</small></div>
+      <span class="eyebrow">SECURE ACCESS</span><h2>欢迎回来</h2><p>请选择运行环境和身份进入控制台</p>
+      <label>运行环境</label>
+      <div class="environment-choice">
+        <button type="button" class="active" data-env="sim"><span>◉</span><b>仿真环境</b><small>前端模拟器 · 安全</small></button>
+        <button type="button" data-env="live"><span>◆</span><b>实飞环境</b><small>需要真实网关授权</small></button>
+      </div>
+      <label for="loginUser">账号</label><input id="loginUser" value="operator" autocomplete="username" required>
+      <label for="loginPassword">密码</label><div class="password-field"><input id="loginPassword" type="password" value="wingops" autocomplete="current-password" required><button type="button" id="showPassword">显示</button></div>
+      <label for="loginRole">当前身份</label><select id="loginRole"><option value="admin">飞行管理员 — 安全检查与任务控制</option><option value="observer">观察员 — 只读监控</option></select>
+      <label class="remember"><input type="checkbox" checked> 保持本次仿真会话</label>
+      <button class="login-submit">进入控制台 <span>→</span></button>
+      <small class="login-hint">演示账号已预填。实飞环境在 ROS 网关接入前保持锁定。</small>
+    </form>
+  </section>
+
+  <div class="app-shell locked" id="appShell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div>
+        <div><strong>翼阵</strong><small>WING OPS</small></div>
+      </div>
+      <div class="mission-title">
+        <span class="mission-dot"></span>
+        <div><b>北区编队验证 · 03</b><small>仿真环境 · PX4 SITL</small></div>
+      </div>
+      <div class="top-actions">
+        <button class="status-chip" id="connectionBtn"><i></i><span>系统在线</span><small>32 ms</small></button>
+        <button class="icon-btn" id="alertBtn" aria-label="告警中心">⌁<em id="alertCount">2</em></button>
+        <button class="avatar" id="userMenuBtn" title="用户菜单">OP</button>
+      </div>
+    </header>
+
+    <aside class="sidebar">
+      <nav aria-label="主导航">
+        <button class="nav-item active" data-page="flight"><span>⌁</span><b>飞行态势</b></button>
+        <button class="nav-item" data-page="mission"><span>◇</span><b>任务规划</b></button>
+        <button class="nav-item" data-page="fleet"><span>△</span><b>机队管理</b></button>
+        <button class="nav-item" data-page="logs"><span>≡</span><b>任务记录</b></button>
+      </nav>
+      <div class="sidebar-bottom">
+        <button class="nav-item" id="settingsBtn" data-page="settings"><span>⚙</span><b>系统设置</b></button>
+        <div class="version">ROS 1 · MAVROS<br><span>v0.8 prototype</span></div>
+      </div>
+    </aside>
+
+    <main>
+      <div class="page-view active" id="page-flight">
+      <section class="summary-bar">
+        <div class="phase"><span>任务阶段</span><b id="phaseLabel">等待起飞</b><div class="phase-track"><i class="done"></i><i class="current"></i><i></i><i></i></div></div>
+        <div class="summary-stat"><span>在线机队</span><b>5 <small>/ 5 架</small></b></div>
+        <div class="summary-stat"><span>任务计时</span><b id="missionTimer">00:00:00</b></div>
+        <div class="summary-stat"><span>平均链路</span><b class="good">94%</b></div>
+        <div class="weather"><span>风场</span><b>3.2 m/s</b><small>东北风 ↙</small></div>
+        <button class="preflight-btn" id="preflightBtn"><span>✓</span><div><b>飞前检查</b><small id="checkSummary">7 / 8 项通过</small></div><i>›</i></button>
+      </section>
+
+      <section class="workspace">
+        <aside class="fleet-panel panel">
+          <div class="panel-head"><div><h2>编队成员</h2><p>FORMATION ALPHA</p></div><button class="more-btn">•••</button></div>
+          <div class="filter-tabs" role="tablist">
+            <button class="active" data-filter="all">全部 5</button><button data-filter="air">飞行中 0</button><button data-filter="alert">告警 1</button>
+          </div>
+          <div class="drone-list" id="droneList"></div>
+          <button class="add-drone" id="addDroneBtn">＋ 添加飞行器</button>
+        </aside>
+
+        <section class="map-panel panel">
+          <div class="map-toolbar">
+            <div class="segmented" id="viewMode"><button class="active" data-view="2d">二维</button><button data-view="3d">三维</button></div>
+            <button class="map-tool active" id="trackToggle" title="隐藏航迹" aria-pressed="true">⌁</button>
+            <button class="map-tool" title="电子围栏">⬡</button>
+            <button class="map-tool" title="居中">⊙</button>
+          </div>
+          <div class="map-grid"></div>
+          <div class="vtol-3d-stage" id="vtol3dStage"><div class="model-loading" id="modelLoading">正在加载 PX4 standard_vtol 模型…</div></div>
+          <svg class="route-layer" viewBox="0 0 1000 650" preserveAspectRatio="none" aria-hidden="true">
+            <path id="activeMissionRoute" d="M430,365 L580,338 L700,273 L820,182" class="planned-route"/>
+            <path d="M140,510 C250,470 330,390 430,365" class="flown-route"/>
+            <path d="M750,105 L930,190 L865,390 L690,325 Z" class="geofence"/>
+          </svg>
+          <svg class="trajectory-layer" id="trajectoryLayer" viewBox="0 0 1000 650" preserveAspectRatio="none" aria-hidden="true"></svg>
+          <div class="home-marker" style="left:14%;top:78%"><span>H</span><small>返航点</small></div>
+          <div id="mapDrones"></div>
+          <div class="map-scale">100 m <i></i></div>
+          <div class="coordinate">39.9042° N&nbsp;&nbsp;116.4074° E</div>
+          <div class="map-legend"><span><i class="leader-color"></i>领机</span><span><i class="follower-color"></i>从机</span><span><i class="route-color"></i>规划航线</span></div>
+          <div class="formation-progress" id="formationProgress"><span>编队误差</span><b id="errorValue">—</b><div><i id="errorBar"></i></div><small id="convergenceLabel">等待任务</small></div>
+        </section>
+
+        <aside class="control-panel panel">
+          <div class="panel-head"><div><h2>任务控制</h2><p>MISSION CONTROL</p></div><div class="control-head-actions"><button id="commandConsoleBtn">完整指令</button><span class="safe-tag">安全锁定</span></div></div>
+          <div class="selected-info"><span id="selectedBadge">L</span><div><small>当前选择</small><b id="selectedName">领机 · UAV-01</b></div><button id="selectAllBtn">选择全队</button></div>
+          <div class="simulation-controls"><button id="pauseMissionBtn">Ⅱ 暂停</button><button id="resumeMissionBtn">▶ 继续</button><button id="cancelMissionBtn">■ 取消</button><button id="resetSimulationBtn">↻ 复位</button><label>速度<select id="simulationSpeed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label></div>
+
+          <div class="control-section">
+            <label>编队队形</label>
+            <div class="formation-grid">
+              <button class="formation active" data-shape="三角编队"><span class="shape triangle">•<i>•</i><b>•</b></span>三角</button>
+              <button class="formation" data-shape="纵队"><span class="shape column">•<i>•</i><b>•</b></span>纵队</button>
+              <button class="formation" data-shape="横队"><span class="shape row">•<i>•</i><b>•</b></span>横队</button>
+              <button class="formation" data-shape="环形编队"><span class="shape circle">•<i>•</i><b>•</b></span>环形</button>
+            </div>
+          </div>
+
+          <div class="control-section params">
+            <label>飞行参数 <button id="editParams">编辑</button></label>
+            <div><span>目标高度</span><b>120 <small>m</small></b></div>
+            <div><span>巡航空速</span><b>18 <small>m/s</small></b></div>
+            <div><span>编队间距</span><b>30 <small>m</small></b></div>
+          </div>
+
+          <div class="control-section commands">
+            <label>常用项目指令 <button type="button" id="armToggleBtn" class="inline-link">全队解锁</button></label>
+            <div class="quick-command-grid">
+              <button class="quick-command primary" data-quick-code="111"><code>111</code><b>MC 垂直起飞</b><small>全队 OFFBOARD</small></button>
+              <button class="quick-command" data-quick-code="222"><code>222</code><b>执行任务航线</b><small>全队 AUTO.MISSION</small></button>
+              <button class="quick-command" data-quick-code="2221"><code>2221</code><b>MC 旋翼编队</b><small>低速多旋翼编队</small></button>
+              <button class="quick-command" data-quick-code="2222"><code>2222</code><b>FW 固定翼编队</b><small>巡航编队</small></button>
+              <button class="quick-command mode-mc" data-quick-code="777"><code>777</code><b>切换旋翼 MC</b></button>
+              <button class="quick-command mode-fw" data-quick-code="888"><code>888</code><b>切换固定翼 FW</b></button>
+              <button class="quick-command" data-quick-code="14"><code>14</code><b>AUTO.RTL</b></button>
+              <button class="quick-command danger" data-quick-code="13"><code>13</code><b>AUTO.LAND</b></button>
+            </div>
+          </div>
+          <button class="emergency" data-command="保护模式" data-risk="danger"><span>!</span><div><b>进入保护模式</b><small>异常情况下使用 · 需要确认</small></div></button>
+          <p class="sim-note"><i></i>当前为仿真数据，不会发送真实飞控指令</p>
+        </aside>
+
+        <section class="telemetry panel">
+          <div class="telemetry-head"><div><span class="uav-badge" id="telemetryBadge">L</span><div><h3 id="telemetryName">UAV-01 · 领机</h3><p><i></i>遥测实时 · 10 Hz</p></div></div><button id="detailBtn">查看完整遥测 ›</button></div>
+          <div class="telemetry-stats">
+            <div><span>相对高度</span><b id="altitudeValue">0.0 <small>m</small></b><em>目标 120 m</em></div>
+            <div><span>地速</span><b id="speedValue">0.0 <small>m/s</small></b><em>空速 0.0 m/s</em></div>
+            <div><span>航向</span><b id="headingValue">048 <small>°</small></b><em>东北</em></div>
+            <div><span>电池</span><b id="batteryValue">87 <small>%</small></b><em>22.4 V · 4.2 A</em></div>
+            <div><span>GPS</span><b>18 <small>颗</small></b><em>HDOP 0.7</em></div>
+            <div><span>链路质量</span><b id="linkValue">96 <small>%</small></b><em>延迟 32 ms</em></div>
+          </div>
+          <div class="sparkline"><svg viewBox="0 0 1000 55" preserveAspectRatio="none"><path d="M0 42 L55 40 90 43 145 35 200 37 260 28 315 31 370 22 430 26 490 18 555 20 615 14 680 18 735 9 805 13 865 7 930 10 1000 5"/></svg></div>
+        </section>
+
+        <section class="event-log panel">
+          <div class="panel-head"><div><h2>任务事件</h2><p>实时记录</p></div><button id="clearLog">清空</button></div>
+          <div id="eventList"></div>
+        </section>
+      </section>
+      </div>
+
+      <section class="page-view module-page" id="page-mission">
+        <div class="module-heading"><div><span>MISSION PLANNER</span><h1>任务规划</h1><p>配置航点、编队参数与可复用任务模板</p></div><button class="primary-action" id="saveMission">保存任务</button></div>
+        <div class="module-grid mission-layout">
+          <div class="module-card"><div class="card-title"><h3>航点计划</h3><button id="addWaypoint">＋ 添加航点</button></div><div class="mission-map-wrap"><div class="mini-map" id="missionMap"><div class="map-grid"></div><svg id="waypointSvg" viewBox="0 0 600 330"></svg><span class="map-edit-tip">点击地图添加航点</span></div><div class="waypoint-list" id="waypointList"></div></div></div>
+          <div class="module-card"><div class="card-title"><h3>任务参数</h3><span class="valid">校验通过</span></div><div class="form-fields"><label>任务名称<input id="missionName" value="北区编队验证 · 03"></label><label>目标高度<input id="targetAltitude" type="number" value="120"><em>m</em></label><label>巡航空速<input id="cruiseSpeed" type="number" value="18"><em>m/s</em></label><label>编队间距<input id="formationSpacing" type="number" value="30"><em>m</em></label><label>任务时长<input type="number" value="15"><em>min</em></label><label>默认队形<select id="missionShape"><option>三角编队</option><option>纵队</option><option>横队</option><option>环形编队</option></select></label></div></div>
+          <div class="module-card template-card"><div class="card-title"><h3>任务模板与队形预览</h3><button>管理模板</button></div><div class="template-preview-layout"><div class="template-list"><button class="active" data-template-shape="triangle"><b>标准三角编队</b><small>5 机 · 120 m · 30 m 间距</small></button><button data-template-shape="column"><b>纵队航迹跟随</b><small>5 机 · 100 m · 25 m 间距</small></button><button data-template-shape="circle"><b>环形目标观测</b><small>5 机 · 150 m · 40 m 半径</small></button></div><div class="formation-preview"><div><span>实时队形预览</span><b id="previewShapeName">三角编队</b></div><svg id="formationPreviewSvg" viewBox="0 0 260 130"></svg></div></div></div>
+          <div class="module-card template-card"><div class="card-title"><h3>任务时间线</h3><span id="timelineSummary">等待任务</span></div><div class="mission-timeline" id="missionTimeline"></div></div>
+        </div>
+      </section>
+
+      <section class="page-view module-page" id="page-fleet">
+        <div class="module-heading"><div><span>FLEET MANAGEMENT</span><h1>机队管理</h1><p>管理飞机编号、领从关系与 MAVROS 连接</p></div><button class="primary-action" id="discoverBtn">扫描飞行器</button></div>
+        <div class="fleet-table module-card"><div class="table-row table-head"><span>飞行器</span><span>角色</span><span>连接</span><span>固件 / 模式</span><span>系统 ID</span><span>操作</span></div><div id="fleetTableBody"></div></div>
+      </section>
+
+      <section class="page-view module-page" id="page-logs">
+        <div class="module-heading"><div><span>MISSION HISTORY</span><h1>任务记录</h1><p>查看审计日志、任务结果和遥测回放</p></div><button class="primary-action" id="exportLogs">导出 CSV</button></div>
+        <div class="history-stats"><div><span>累计任务</span><b>24</b></div><div><span>总飞行时间</span><b>18.6 h</b></div><div><span>编队完成率</span><b>95.8%</b></div><div><span>本次事件</span><b id="eventTotal">2</b></div></div>
+        <div class="module-card history-card"><div class="card-title"><h3>近期任务</h3><div class="history-filter"><button class="active">全部</button><button>已完成</button><button>异常</button></div></div><div id="historyList"></div></div>
+      </section>
+
+      <section class="page-view module-page" id="page-settings">
+        <div class="module-heading"><div><span>SYSTEM SETTINGS</span><h1>系统设置</h1><p>配置数据适配器、地图与安全告警阈值</p></div><button class="primary-action" id="saveSettings">保存设置</button></div>
+        <div class="settings-grid">
+          <div class="module-card settings-card"><div class="card-title"><h3>数据适配器</h3><span class="sim-badge">SIM</span></div><label>当前适配器<select id="adapterSelect"><option value="sim">SimulatorAdapter（前端仿真）</option><option value="ros">RosBridgeAdapter（待接入）</option></select></label><label>ROS Bridge 地址<input id="rosUrl" value="ws://localhost:9090"></label><label>MAVROS 命名空间<input value="/uav{ID}/mavros"></label><button class="test-connection" id="testConnection">测试连接</button></div>
+          <div class="module-card settings-card"><div class="card-title"><h3>告警阈值</h3></div><label>低电量告警<input id="batteryThreshold" type="number" value="25"><em>%</em></label><label>链路质量告警<input id="linkThreshold" type="number" value="70"><em>%</em></label><label>编队误差告警<input type="number" value="15"><em>m</em></label><label>遥测陈旧时间<input type="number" value="2"><em>s</em></label></div>
+          <div class="module-card settings-card"><div class="card-title"><h3>异常注入</h3><span>仅仿真可用</span></div><p>用于验证告警、状态降级和应急处置流程。</p><div class="fault-buttons"><button data-fault="link">注入 UAV-04 失联</button><button data-fault="battery">注入 UAV-03 低电</button><button data-fault="clear">清除全部异常</button></div></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="alert-drawer" id="alertDrawer" aria-hidden="true">
+    <div class="drawer-head"><div><h2>告警中心</h2><p>2 条待处理事件</p></div><button id="closeAlerts">×</button></div>
+    <div class="alert-card critical"><span>!</span><div><b>UAV-04 链路质量偏低</b><p>链路下降至 68%，持续 12 秒</p><small>刚刚 · 建议检查通信距离</small></div><button data-focus="4">定位</button></div>
+    <div class="alert-card warning"><span>!</span><div><b>飞前检查未完成</b><p>飞行管理员尚未确认飞行区域净空</p><small>2 分钟前 · 起飞指令已锁定</small></div><button id="alertCheckBtn">处理</button></div>
+  </aside>
+
+  <aside class="user-popover" id="userPopover"><div><span id="userInitials">FA</span><div><b id="currentUser">operator</b><small id="currentRole">飞行管理员 · 仿真环境</small></div></div><button id="logoutBtn">退出登录</button></aside>
+
+  <dialog id="confirmDialog">
+    <form method="dialog">
+      <div class="dialog-icon" id="dialogIcon">↥</div>
+      <h2 id="dialogTitle">确认开始起飞？</h2>
+      <p id="dialogText">指令将发送至已选择的飞行器。请确认飞行区域安全且所有人员已撤离。</p>
+      <div class="target-summary"><span>作用目标</span><b id="dialogTarget">全队 · 5 架飞行器</b></div>
+      <label class="confirm-check"><input type="checkbox" id="confirmCheckbox"><span>我已核对目标和当前飞行状态</span></label>
+      <div class="dialog-actions"><button value="cancel">取消</button><button value="confirm" id="confirmAction" disabled>确认执行</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="preflightDialog" class="wide-dialog">
+    <form method="dialog">
+      <div class="dialog-head"><div><h2>飞前安全检查</h2><p>所有必检项通过后才可解锁起飞</p></div><button value="cancel">×</button></div>
+      <div class="check-progress"><b id="checkProgressText">7 / 8</b><span><i id="checkProgressBar"></i></span><small>完成</small></div>
+      <div class="check-list" id="checkList"></div>
+      <div class="dialog-actions"><button value="cancel">稍后检查</button><button value="confirm" id="finishCheck">确认检查结果</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="telemetryDialog" class="wide-dialog telemetry-dialog"><form method="dialog"><div class="dialog-head"><div><h2>完整遥测 · <span id="fullTelemetryName">UAV-01</span></h2><p>SimulatorAdapter · 10 Hz</p></div><button value="cancel">×</button></div><div class="full-telemetry" id="fullTelemetry"></div><div class="dialog-actions"><button value="cancel">关闭</button></div></form></dialog>
+
+  <dialog id="commandConsole" class="command-console wide-dialog"><form method="dialog"><div class="dialog-head"><div><h2>VTOL 完整指令台</h2><p>与 switch_fw_mode.cpp 指令编号保持一致 · 当前仅驱动 SimulatorAdapter</p></div><button value="cancel">×</button></div><div class="command-mode-bar"><span>全队状态</span><b id="fleetArmState">未解锁</b><b id="fleetVtolState">MC 旋翼模式</b><b id="fleetPx4State">STANDBY</b><button type="button" id="runTargetTests">运行目标测试</button></div><div class="target-test-results" id="targetTestResults"></div><div class="command-catalog" id="commandCatalog"></div><div class="dialog-actions"><button value="cancel">关闭指令台</button></div></form></dialog>
+
+  <div class="toast" id="toast"><span>✓</span><div><b>操作已记录</b><small>等待飞控回执</small></div></div>
+  <script src="app.js"></script>
+  <script type="module" src="vtol3d.js"></script>
+  <script src="vtol-fallback.js"></script>
+</body>
+</html>
